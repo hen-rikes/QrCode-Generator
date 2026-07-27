@@ -2,29 +2,8 @@
 #include <bitset>
 #include <cmath>
 #include <vector>
-#include <map>
-#include <cassert>
-//#include "../include/raylib.h"
-
-    //int width = 1280, height = 720;
-    //SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    //InitWindow(width, height, "Matrix");
-
-
-    //SetTargetFPS(60);
-    //while(!WindowShouldClose()) {
-    //    width = GetRenderWidth();
-    //    height = GetRenderHeight();
-
-
-    //    BeginDrawing();
-    //    ClearBackground(BLACK);
-
-    //    EndDrawing();
-    //}
-
-#define PRINT(x) std::cout << x << '\n';
-typedef unsigned int u_int;
+#include <algorithm>
+#include <cctype>
 
 template<typename T>
 void clamp(T& value, T min, T max) {
@@ -34,148 +13,100 @@ void clamp(T& value, T min, T max) {
 struct Term {
     int alpha; 
     int coefficient;
-    int x_expo;
-
-    Term (int p_alfa, int p_coefficient, int p_x_expo)
-        : alpha(p_alfa), coefficient(p_coefficient), x_expo(p_x_expo) {}
-
-    Term operator/(Term& term) {
-        return { 0, this->coefficient / term.coefficient, this->x_expo - term.x_expo };
-    }
-    // Normal 
-    //Term operator*(Term& term) {
-    //    return { 0, this->coefficient * term.coefficient, this->x_expo + term.x_expo };
-    //}
-
-    // GF
-    Term operator*(Term& term) {
-        return { (this->alpha + term.alpha) % 255, this->coefficient, this->x_expo };
-    }
-    Term operator+(Term& term) {
-        return { 0, this->coefficient + term.coefficient, this->x_expo };
-    }
-    Term operator-(Term& term) {
-        return { 0, this->coefficient - term.coefficient, this->x_expo };
-    }
-    Term operator^(Term& term) {
-        std::bitset<32> bit_representation = this->coefficient ^ term.coefficient;
-        return { this->alpha, (int)bit_representation.to_ulong(), this->x_expo };
-    }
-
-    void to_alfa() {
-        size_t anti_log_table[256] = {
-            0, 1, 25, 2, 50, 26, 198, 3, 223, 
-            51, 238, 27, 104, 199, 75, 4, 100,
-            224, 14, 52, 141, 239, 129, 28, 193,
-            105, 248, 200, 8, 76, 113, 5, 138,
-            101, 47, 225, 36, 15, 33, 53, 147, 
-            142, 218, 240, 18, 130, 69, 29,
-            181, 194, 125, 106, 39, 249, 185, 
-            201, 154, 9, 120, 77, 228, 114, 
-            166, 6, 191, 139, 98, 102, 221, 
-            48, 253, 226, 152, 37, 179, 16, 
-            145, 34, 136, 54, 208, 148, 206, 
-            143, 150, 219, 189, 241, 210, 19, 
-            92, 131, 56, 70, 64, 30, 66, 
-            182, 163, 195, 72, 126, 110, 
-            107, 58, 40, 84, 250, 133, 
-            186, 61, 202, 94, 155, 159, 10, 
-            21, 121, 43, 78, 212, 229, 172, 
-            115, 243, 167, 87, 7, 112, 192, 
-            247, 140, 128, 99, 13, 103, 74,
-            222, 237, 49, 197, 254, 24, 227, 
-            165, 153, 119, 38, 184, 180, 124, 
-            17, 68, 146, 217, 35, 32, 137, 
-            46, 55, 63, 209, 91, 149, 188, 
-            207, 205, 144, 135, 151, 178, 220, 
-            252, 190, 97, 242, 86, 211, 171, 
-            20, 42, 93, 158, 132, 60, 57, 
-            83, 71, 109, 65, 162, 31, 45, 
-            67, 216, 183, 123, 164, 118, 196, 
-            23, 73, 236, 127, 12, 111, 246, 
-            108, 161, 59, 82, 41, 157, 85, 
-            170, 251, 96, 134, 177, 187, 204, 
-            62, 90, 203, 89, 95, 176, 156, 
-            169, 160, 81, 11, 245, 22, 235, 
-            122, 117, 44, 215, 79, 174, 213, 
-            233, 230, 231, 173, 232, 116, 214, 
-            244, 234, 168, 80, 88, 175
-        };
-        this->alpha = anti_log_table[this->coefficient - 1]; // NOTE: the anti log table starts at 1. 
-    }
-
-    void to_number() {
-        size_t log_table[256] = { 
-            1, 2, 4, 8, 16, 32, 64, 128, 29, 58, 116, 232, 205, 135, 19, 38, 76, 152, 
-            45, 90, 180, 117, 234, 201, 143, 3, 6, 12, 24, 48, 96, 192, 157, 39, 78, 156, 
-            37, 74, 148, 53, 106, 212, 181, 119, 238, 193, 159, 35, 70, 140, 5, 10, 20, 40, 80, 
-            160, 93, 186, 105, 210, 185, 111, 222, 161, 95, 190, 97, 194, 153, 47, 94, 188, 101, 
-            202, 137, 15, 30, 60, 120, 240, 253, 231, 211, 187, 107, 214, 177, 127, 254, 225, 223, 
-            163, 91, 182, 113, 226, 217, 175, 67, 134, 17, 34, 68, 136, 13, 26, 52, 104, 208, 189, 103, 
-            206, 129, 31, 62, 124, 248, 237, 199, 147, 59, 118, 236, 197, 151, 51, 102, 204, 133, 23, 46, 92, 
-            184, 109, 218, 169, 79, 158, 33, 66, 132, 21, 42, 84, 168, 77, 154, 41, 82, 164, 85, 170, 73, 146, 57, 
-            114, 228, 213, 183, 115, 230, 209, 191, 99, 198, 145, 63, 126, 252, 229, 215, 179, 123, 246, 241, 255, 227, 
-            219, 171, 75, 150, 49, 98, 196, 149, 55, 110, 220, 165, 87, 174, 65, 130, 25, 50, 100, 200, 141, 7, 14, 28, 56, 
-            112, 224, 221, 167, 83, 166, 81, 162, 89, 178, 121, 242, 249, 239, 195, 155, 43, 86, 172, 69, 138, 9, 18, 36, 72, 144, 
-            61, 122, 244, 245, 247, 243, 251, 235, 203, 139, 11, 22, 44, 88, 176, 125, 250, 233, 207, 131, 27, 54, 108, 216, 173, 71, 142, 1 };
-        this->coefficient = log_table[this->alpha];
-    }
-
-    void print() {
-        printf("a^%d * %dx^%d\n", this->alpha, this->coefficient, this->x_expo);
-    }
 };
 
-std::vector<Term> long_division(std::vector<Term> divisor, std::vector<Term> dividend) {
-    std::vector<Term> result{};
-    Term* temp_result = dividend.data();
-    
-    Term quocient = dividend[0] / divisor[0];
-    temp_result[0] = quocient;
-    result.emplace_back(quocient);
-
-    const size_t num_of_steps = quocient.x_expo;
-    for (size_t step = 0; step < num_of_steps; step++) {
-        // Multiply && Subtract
-        for (size_t i = 1; i < divisor.size(); i++) {
-            Term step1_mul = temp_result[step] * divisor[i];
-            Term step2_sub = temp_result[step+i] - step1_mul;
-            temp_result[step+i] = step2_sub;
-        }
-
-        if (step == num_of_steps) break;
-        // Divide
-        temp_result[step+1] = temp_result[step+1] / divisor[0];
-        result.emplace_back(temp_result[step+1]);
-    }
-
-    return result;
+Term operator/(Term& l_term, Term& r_term) {
+    return { 0, l_term.coefficient / r_term.coefficient };
 }
 
-std::vector<int> long_division_GF(std::vector<Term> divisor, std::vector<Term> dividend, int num_of_EC_words) {
+Term operator*(Term& l_term, Term& r_term) {
+    return { (l_term.alpha + r_term.alpha) % 255, l_term.coefficient };
+}
+
+Term operator^(Term& l_term, Term& r_term) {
+    std::bitset<32> bit_representation = l_term.coefficient ^ r_term.coefficient;
+    return { l_term.alpha, (int)bit_representation.to_ulong() };
+}
+
+void gf_to_alfa(Term& term) {
+    size_t anti_log_table[256] = {
+        0, 1, 25, 2, 50, 26, 198, 3, 223, 
+        51, 238, 27, 104, 199, 75, 4, 100,
+        224, 14, 52, 141, 239, 129, 28, 193,
+        105, 248, 200, 8, 76, 113, 5, 138,
+        101, 47, 225, 36, 15, 33, 53, 147, 
+        142, 218, 240, 18, 130, 69, 29,
+        181, 194, 125, 106, 39, 249, 185, 
+        201, 154, 9, 120, 77, 228, 114, 
+        166, 6, 191, 139, 98, 102, 221, 
+        48, 253, 226, 152, 37, 179, 16, 
+        145, 34, 136, 54, 208, 148, 206, 
+        143, 150, 219, 189, 241, 210, 19, 
+        92, 131, 56, 70, 64, 30, 66, 
+        182, 163, 195, 72, 126, 110, 
+        107, 58, 40, 84, 250, 133, 
+        186, 61, 202, 94, 155, 159, 10, 
+        21, 121, 43, 78, 212, 229, 172, 
+        115, 243, 167, 87, 7, 112, 192, 
+        247, 140, 128, 99, 13, 103, 74,
+        222, 237, 49, 197, 254, 24, 227, 
+        165, 153, 119, 38, 184, 180, 124, 
+        17, 68, 146, 217, 35, 32, 137, 
+        46, 55, 63, 209, 91, 149, 188, 
+        207, 205, 144, 135, 151, 178, 220, 
+        252, 190, 97, 242, 86, 211, 171, 
+        20, 42, 93, 158, 132, 60, 57, 
+        83, 71, 109, 65, 162, 31, 45, 
+        67, 216, 183, 123, 164, 118, 196, 
+        23, 73, 236, 127, 12, 111, 246, 
+        108, 161, 59, 82, 41, 157, 85, 
+        170, 251, 96, 134, 177, 187, 204, 
+        62, 90, 203, 89, 95, 176, 156, 
+        169, 160, 81, 11, 245, 22, 235, 
+        122, 117, 44, 215, 79, 174, 213, 
+        233, 230, 231, 173, 232, 116, 214, 
+        244, 234, 168, 80, 88, 175
+    };
+
+    term.alpha = anti_log_table[term.coefficient - 1]; // NOTE: the anti log table starts at 1. 
+}
+
+void gf_to_number(Term& term) {
+    size_t log_table[256] = { 
+        1, 2, 4, 8, 16, 32, 64, 128, 29, 58, 116, 232, 205, 135, 19, 38, 76, 152, 
+        45, 90, 180, 117, 234, 201, 143, 3, 6, 12, 24, 48, 96, 192, 157, 39, 78, 156, 
+        37, 74, 148, 53, 106, 212, 181, 119, 238, 193, 159, 35, 70, 140, 5, 10, 20, 40, 80, 
+        160, 93, 186, 105, 210, 185, 111, 222, 161, 95, 190, 97, 194, 153, 47, 94, 188, 101, 
+        202, 137, 15, 30, 60, 120, 240, 253, 231, 211, 187, 107, 214, 177, 127, 254, 225, 223, 
+        163, 91, 182, 113, 226, 217, 175, 67, 134, 17, 34, 68, 136, 13, 26, 52, 104, 208, 189, 103, 
+        206, 129, 31, 62, 124, 248, 237, 199, 147, 59, 118, 236, 197, 151, 51, 102, 204, 133, 23, 46, 92, 
+        184, 109, 218, 169, 79, 158, 33, 66, 132, 21, 42, 84, 168, 77, 154, 41, 82, 164, 85, 170, 73, 146, 57, 
+        114, 228, 213, 183, 115, 230, 209, 191, 99, 198, 145, 63, 126, 252, 229, 215, 179, 123, 246, 241, 255, 227, 
+        219, 171, 75, 150, 49, 98, 196, 149, 55, 110, 220, 165, 87, 174, 65, 130, 25, 50, 100, 200, 141, 7, 14, 28, 56, 
+        112, 224, 221, 167, 83, 166, 81, 162, 89, 178, 121, 242, 249, 239, 195, 155, 43, 86, 172, 69, 138, 9, 18, 36, 72, 144, 
+        61, 122, 244, 245, 247, 243, 251, 235, 203, 139, 11, 22, 44, 88, 176, 125, 250, 233, 207, 131, 27, 54, 108, 216, 173, 71, 142, 1 };
+
+    term.coefficient = log_table[term.alpha];
+}
+
+std::vector<int> long_division_GF(std::vector<Term> divisor, std::vector<Term> dividend) {
     std::vector<int> result{};
-
     std::vector<Term> message_polynomial = dividend;
-    for (size_t i = 0; i < message_polynomial.size(); i++) message_polynomial[i].x_expo += num_of_EC_words;
-
     std::vector<Term> generator_polynomial = divisor;
-    for (size_t i = 0; i < generator_polynomial.size(); i++) generator_polynomial[i].x_expo += dividend[0].x_expo;
 
     const size_t num_of_steps = dividend.size();
     for (size_t step = 0; step < num_of_steps; step++) {
         // Multiply
-        message_polynomial[0].to_alfa();
+        gf_to_alfa(message_polynomial[0]);
+
         for (size_t i = 0; i < divisor.size(); i++) {
             generator_polynomial[i] = divisor[i] * message_polynomial[0];
-            generator_polynomial[i].to_number();
-
-            // NOTE: REMOVE!
-            //if (step == num_of_steps-1) printf("%dx^%d + ", generator_polynomial[i].coefficient, generator_polynomial[i].x_expo);
+            gf_to_number(generator_polynomial[i]);
         }
 
         // XOR
         for (size_t i = 0; i < message_polynomial.size() + (message_polynomial.size() - generator_polynomial.size()); i++) {
-            Term blank = { 0, 0, message_polynomial[i].x_expo };
+            Term blank = { 0, 0 };
 
             if (message_polynomial.size() >= divisor.size()) {
                 message_polynomial[i] = message_polynomial[i] ^ ((i < generator_polynomial.size()) ? generator_polynomial[i] : blank);
@@ -188,57 +119,220 @@ std::vector<int> long_division_GF(std::vector<Term> divisor, std::vector<Term> d
         message_polynomial.erase(message_polynomial.begin());
     }
 
-    // NOTE: REMOVE!
-    //PRINT("Result!");
+    for (size_t i = 0; i < message_polynomial.size(); i++) result.emplace_back(message_polynomial[i].coefficient);
 
-    for (size_t i = 0; i < message_polynomial.size(); i++) {
-        //message_polynomial[i].print();
-        result.emplace_back(message_polynomial[i].coefficient);
-    }
     return result;
 }
 
-std::vector<int> new_long_division_GF(std::vector<Term> divisor, std::vector<Term> dividend, int num_of_EC_words) {
-    std::vector<int> result{};
-    std::vector<Term> message_polynomial = dividend;
-
-    // Pad the message polynomial with zero-coefficient terms
-    int current_expo = message_polynomial.empty() ? 0 : message_polynomial.back().x_expo - 1;
-    for (int i = 0; i < num_of_EC_words; i++) {
-        message_polynomial.push_back(Term(0, 0, current_expo - i));
-    }
-
-    const size_t num_of_steps = dividend.size();
-    for (size_t step = 0; step < num_of_steps; step++) {
-        
-        // CRITICAL: Prevent array out-of-bounds in to_alfa() by skipping 0
-        if (message_polynomial[0].coefficient != 0) {
-            message_polynomial[0].to_alfa();
-
-            for (size_t i = 0; i < divisor.size(); i++) {
-                // Multiply using the untouched divisor template
-                Term multiplied = divisor[i] * message_polynomial[0];
-                multiplied.to_number();
-
-                // XOR directly into the existing message array
-                message_polynomial[i] = message_polynomial[i] ^ multiplied;
+void print_qr_code(std::string *code_map) {
+    size_t code_map_size = code_map->size();
+    for (size_t i = 0; i < code_map_size+2; i++) {
+        for (size_t j = 0; j < code_map_size+2; j++) {
+            if (i == 0 || j == 0) {
+                printf("\033[1;37;47m \033[m");
+            } else if (i == code_map_size+1 || j == code_map_size+1) {
+                printf("\033[1;37;47m \033[m");
+            } else {
+                const char& current_char = code_map[i-1][j-1];
+                if (current_char == '0') {
+                    printf("\033[1;37;47m \033[m");
+                } else if (current_char == '1') {
+                    printf("\033[1;34;44m \033[m");
+                } else printf("\033[1;37;47m \033[m");
             }
         }
-        
-        // Shift the polynomial left
-        message_polynomial.erase(message_polynomial.begin());
+        std::cout << '\n';
     }
-
-    // Extract the final Reed-Solomon codewords
-    for (size_t i = 0; i < (size_t)num_of_EC_words; i++) {
-        result.push_back(message_polynomial[i].coefficient);
-    }
-
-    return result;
 }
 
-int main() {
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
 
+void save_qr_code(std::string *code_map, const size_t& qrcodeversion) {
+    size_t scale = 10;
+    size_t width  = qrcodeversion * scale + scale*2;
+    size_t height = qrcodeversion * scale + scale*2;
+    size_t channels = 3;
+    size_t total_pixel_data_size = width * height; // + scale*4
+
+    std::vector<uint8_t> pixel_data{};
+    pixel_data.reserve(total_pixel_data_size);
+
+    for (size_t y = 0; y < height; y++) { 
+        for (size_t x = 0; x < width + scale; x++) { 
+            uint8_t pixel[3] = {};
+
+            size_t row = x / scale;
+            size_t col = y / scale;
+
+            if ((row < 1) || (row > qrcodeversion) || (col < 1) || (col > qrcodeversion)) {
+                for (size_t i = 0; i < (size_t)channels; i++) {
+                    pixel[i] = 255;
+                    pixel_data.emplace_back(pixel[i]);
+                }
+
+                continue;
+            }
+
+            size_t new_row = row - 1 >= qrcodeversion ? qrcodeversion - 1 : row - 1;
+            size_t new_col = col - 1 >= qrcodeversion ? qrcodeversion - 1 : col - 1;
+            const char& current_pixel = code_map[new_col][new_row];
+
+            if ((current_pixel == '0') || (current_pixel == ' ')) for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 255;
+            else for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 0;
+
+            for (size_t i = 0; i < (size_t)channels; i++) pixel_data.emplace_back(pixel[i]);
+        }
+    }
+
+    const char* file_path = "qrcode.png";
+    int success = stbi_write_png(file_path, width, height, channels, pixel_data.data(), (width + scale) * channels);
+
+    if (success) {
+        std::cout << "file saved successfully!\n";
+    } else {
+        std::cout << "failed to save file!\n";
+    }
+
+}
+
+#define USAGE() { \
+    do { \
+        std::cout << "Usage: \n"; \
+    } while(false); \
+}
+
+// TODO: Flags.
+//-i input
+//-o output
+//-format/f img+term
+//-ec_level 
+//-img_size 
+//-custom_color
+//-list_colors Maybe add that.
+
+//bool is_file_extension_valid(const) {
+//
+//}
+
+inline bool is_flag(std::string flag) {
+    if (flag == "-i"     ||
+        flag == "-o"     ||
+        flag == "-f"     ||
+        flag == "-e"     ||
+        flag == "-isize" ||
+        flag == "-color" ||
+        flag == "-lscolors") return true;
+    return false;
+}
+
+#define USAGE_AND_EXIT() do { USAGE(); exit(1); } while(false)
+
+void treat_special_chars(std::string& file_name) {
+    if (file_name == "") return;
+
+    std::transform(file_name.begin(), file_name.end(), file_name.begin(), [](unsigned char c){
+        if (!std::isalnum(c)) return (unsigned char)'_';
+        return (unsigned char)std::tolower(c);
+    });
+}
+
+
+int main(int argc, char **argv) {
+    if (argc <= 1)         USAGE_AND_EXIT();
+    if (!is_flag(argv[1])) USAGE_AND_EXIT();
+    if ((argc-1) % 2 != 0) USAGE_AND_EXIT();
+
+    std::string input = "";
+    std::string file_name = "";
+    bool was_output_defined = false;
+    bool output_image = true;
+    bool output_term  = false;
+
+    size_t index = 1;
+    while (index < (size_t)argc) {
+        std::string flag = argv[index];
+        std::string parameter = argv[index+1];
+        if (is_flag(parameter)) { USAGE(); exit(1); };
+
+        if (flag == "-i") { 
+            input = parameter;
+            if (input.length() > 53) {
+                std::cout << "[ERROR] Maximum number of bytes for Version 3 ECL-L exceed! 53 bytes is the maximum allowed.\n";
+                exit(1);
+            }
+
+            index += 2;
+        } else if (flag == "-o") { 
+            file_name = parameter;
+            treat_special_chars(file_name);
+
+            index += 2;
+        } else if (flag == "-f") { 
+            size_t separator_index = parameter.find('+');
+            std::string left  = "";
+            std::string right = "";
+
+            bool is_separator = separator_index != std::string::npos;
+            if (!is_separator) {
+                left = parameter;
+            } else if (separator_index+1 == parameter.size()) {
+                left = parameter.substr(0, separator_index);
+            } else {
+                left  = parameter.substr(0, separator_index);
+                right = parameter.substr(separator_index+1, parameter.size());
+            }
+
+            bool is_term = left == "term" || right == "term";
+            bool is_img  = left == "term" || right == "term";
+
+
+            if (is_separator) {
+                output_term = true;
+                output_image = true;
+            } 
+            else {
+                if (is_term) {
+                    output_term = true;
+                    output_image = false;
+                    break;
+                } 
+                if (is_img) {
+                    output_image = true;
+                    output_term = false;
+                    break;
+                }
+            }
+
+            index += 2;
+        } else if (flag == "-e") { 
+            std::cout << "[TODO] Add flag: 'e_level'\n"; 
+            exit(1);
+            index += 2;
+        } else if (flag == "-isize") { 
+            std::cout << "[TODO] Add flag: 'img size'\n"; 
+            exit(1);
+            index += 2;
+        } else if (flag == "-color") { 
+            std::cout << "[TODO] Add flag: 'color'\n"; 
+            exit(1);
+            index += 2;
+        } else if (flag == "-lscolors") { 
+            std::cout << "[TODO] Add flag: 'lscolors'\n";
+            exit(1);
+            index += 2;
+        }
+    }
+
+    treat_special_chars(input);
+    if (file_name == "") file_name = input;
+
+    printf("input: %s\n", input.c_str());
+    printf("file_name: %s\n", file_name.c_str());
+    printf("output_image: %d | output_term : %d\n", output_image, output_term);
+}
+
+int main1() {
     size_t qrcodeversion = 29;
     std::string code_map[qrcodeversion] = {
         "111111100            01111111",
@@ -271,41 +365,10 @@ int main() {
         "100000101                    ",
         "111111101                    ",
     };
-    //std::string code_map[qrcodeversion] = {
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //    "                             ",
-    //};
 
     std::string mode   = "0100"; // Binary
+    std::string input = "subcribe";
 
-    std::string input  = "subscribe";
     std::string data_string{};
 
     data_string.insert(0, mode);
@@ -329,78 +392,34 @@ int main() {
         data_string += padding_string[i % padding_string.size()];
     }
 
-    // Printing Data String
-    PRINT("Data String:")
-    for (size_t i = 0; i < data_string.size(); i++) {
-        if (i % 8 == 0 && i != 0) printf(" ");
-        if (i % 40 == 0 && i != 0) printf("\n");
-        printf("%c", data_string[i]);
-    }
-    printf("\n\n");
-
-    
-    PRINT("Code Words + Padding:")
     std::vector<Term> code_words{};
     size_t num_of_codewords = data_string.size()/8;
     for (size_t i = 0; i < data_string.size(); i+=8) { 
         num_of_codewords--;
         std::bitset<8> bits { data_string.substr(i, 8) };
-        printf("%d ", (int)bits.to_ulong());
-        code_words.emplace_back(Term{0, (int)bits.to_ulong(), (int)(num_of_codewords)});
+        code_words.emplace_back(Term{0, (int)bits.to_ulong()});
     }
-    printf("\n");
 
-    std::vector<Term> generator_polynomial = { { 0, 1, 15 }, { 8, 1, 14 }, { 183, 1, 13 }, { 61, 1, 12 }, { 91, 1, 11 }, { 202, 1, 10 }, { 37, 1, 9 }, { 51, 1, 8 }, { 58, 1, 7 }, { 58, 1, 6 }, { 237, 1, 5 }, { 140, 1, 4 }, { 124, 1, 3 }, { 5, 1, 2 }, { 99, 1, 1 }, { 105, 1, 0 } };
+    std::vector<Term> generator_polynomial = { { 0, 1 }, { 8, 1 }, { 183, 1 }, { 61, 1 }, { 91, 1 }, { 202, 1 }, { 37, 1 }, { 51, 1 }, { 58, 1 }, { 58, 1 }, { 237, 1 }, { 140, 1 }, { 124, 1 }, { 5, 1 }, { 99, 1 }, { 105, 1 } };
+    std::vector<int> EC_codewords = long_division_GF(generator_polynomial, code_words);
 
-    std::vector<int> EC_codewords = long_division_GF(generator_polynomial, code_words, 15);
-    //std::vector<int> EC_codewords = new_long_division_GF(generator_polynomial, code_words, 15);
-
-    PRINT("\nEC Code Words:")
     std::string ec_codewords_string{};
     for (auto& ec : EC_codewords) {
         std::bitset<8> bit = ec;
-        printf("%d ", ec);
         ec_codewords_string += bit.to_string();
     }
-    printf("\n");
 
     data_string += ec_codewords_string;
 
-    for (size_t i = 0; i < 7; i++) { // NOTE: there are 7 bits that need's to be pad.
-        data_string += '0';
-    }
-
-    PRINT("\n----------------------------------------");
-    PRINT("\nEC Code Words:")
-    for (size_t i = 0; i < ec_codewords_string.size(); i++) {
-        if (i % 8 == 0 && i != 0) printf(" ");
-        if (i % 40 == 0 && i != 0) printf("\n");
-        printf("%c", ec_codewords_string[i]);
-    }
-    printf("\n\n");
+    // NOTE: there are 7 bits that need's to be pad.
+    for (size_t i = 0; i < 7; i++)  data_string += '0';
 
     int row = 1;
     int col = 1;
     int index = 0;
     int direction = 1;
-    int num_of_bits = (int)data_string.size() + 7;
-    //int num_of_bits = (int)data_string.size() + std::stoi(argv[1]);
-    // NOTE: 15 bytes if for the error correction, we multiply it by 8 bc to obtain the amount of bits
-    // NOTE: 7 is the number of bits letf out(remaining), just pad with if zeros.
-
-    // ------
-    //for (size_t i = 0; i < (size_t)num_of_bits; i++) {
-        //data_string[i] = '1';
-    //}
-    // ------
-
-    //while (num_of_bits > 0) {
-
-    //int num_of_bits = std::stoi(argv[1]);
-    //while (num_of_bits > 0) {
-    std::cout << "num_of_bits: " << num_of_bits << '\n';
-    //int id = 385;
-    int id = 88;
+    int num_of_bits = (int)data_string.size() + 7; // NOTE: 7 is the number of bits letf out(remaining), just pad with with zeros.
+    
     while (num_of_bits > 0) {
         if (col > (int)qrcodeversion || col < 1) {
             direction *= -1;
@@ -408,21 +427,19 @@ int main() {
         }
         clamp(col, 1, 29);
 
-        //std::cout << "c: " << col << ", " << "r: " << row << '\n';
-        //std::cout << "n_c: " << qrcodeversion-col << ", " << "n_r: " << qrcodeversion-row << '\n';
-        //printf("n: %d, c: %d, r: %d, n_c: %d, n_r: %d\n", num_of_bits, col, row, (int)(qrcodeversion)-col, (int)(qrcodeversion)-row);
         char& current_pixel = code_map[qrcodeversion-col][qrcodeversion-row];
         if (current_pixel == ' ') {
             // Mask
-            if ((((qrcodeversion-row) + (qrcodeversion-col)) % 2) == 0) {
-                int bit_flip = !(data_string[index] - '0');
-                current_pixel = (char)(bit_flip + '0');
-            } else {
-                current_pixel = data_string[index];
-            }
+            //if ((((qrcodeversion-row) + (qrcodeversion-col)) % 2) == 0) {
+            //    int bit_flip = !(data_string[index] - '0');
+            //    current_pixel = (char)(bit_flip + '0');
+            //} else {
+            //    current_pixel = data_string[index];
+            //}
 
             // UnMask
             //current_pixel = data_string[index];
+            current_pixel = '1';
 
             num_of_bits--;
             if (num_of_bits <= 0) {
@@ -434,15 +451,16 @@ int main() {
         char& next_pixel = code_map[qrcodeversion-col][qrcodeversion - (row + 1)];
         if (next_pixel == ' ') {
             // Mask
-            if ((((qrcodeversion-(row+1)) + (qrcodeversion-col)) % 2) == 0) {
-                int bit_flip = !(data_string[index] - '0');
-                next_pixel = (char)(bit_flip + '0');
-            } else {
-                next_pixel = data_string[index];
-            }
+            //if ((((qrcodeversion-(row+1)) + (qrcodeversion-col)) % 2) == 0) {
+            //    int bit_flip = !(data_string[index] - '0');
+            //    next_pixel = (char)(bit_flip + '0');
+            //} else {
+            //    next_pixel = data_string[index];
+            //}
 
             // UnMask
             //next_pixel = data_string[index];
+            next_pixel = '1';
 
             num_of_bits--;
             if (num_of_bits <= 0) {
@@ -453,95 +471,10 @@ int main() {
 
         if (row == 23) row++; // NOTE: idk mate, it's late.
         col += direction;
-
-        id--;
     }
 
-#if 1 
-    for (auto& ch : code_map) {
-        for (auto& chh : ch) {
-            if (chh == '0') {
-                printf("\033[1;37;47m%c\033[m", chh);
-                //printf("\033[1;37;47m \033[m");
-            } else if (chh == '1') {
-                printf("\033[1;34;44m%c\033[m", chh);
-                //printf("\033[1;34;44m \033[m");
-            } else printf("\033[1;37;47m0\033[m");
-        }
-        printf("\n");
-    }
-#else
-    for (auto& ch : code_map) {
-        for (auto& chh : ch) {
-            printf("%c", chh);
-        }
-        printf("\n");
-    }
-#endif
+    //print_qr_code(code_map);
+    save_qr_code(code_map, qrcodeversion);
+
     return 0;
 }
-
-
-// OLD
-//    while (id > 0) {
-//        if (col >= (int)qrcodeversion) {
-//            direction *= -1;
-//            row += 2;
-//        }
-//        else if (col <= 1 && index > 0) {
-//            direction *= -1;
-//            row += 2;
-//        }
-//
-//        //std::cout << "c: " << col << ", " << "r: " << row << '\n';
-//        //std::cout << "n_c: " << qrcodeversion-col << ", " << "n_r: " << qrcodeversion-row << '\n';
-//        //printf("n: %d, c: %d, n_c: %d, r: %d, n_r: %d\n", num_of_bits, col, (int)(qrcodeversion)-col , row, (int)(qrcodeversion)-row);
-//        char& current_pixel = code_map[qrcodeversion-col][qrcodeversion-row];
-//        if (current_pixel == ' ') {
-//            // Mask
-//            //if ((((qrcodeversion-row) + (qrcodeversion-col)) % 2) == 0) {
-//            //    int bit_flip = !(data_string[index] - '0');
-//            //    current_pixel = (char)(bit_flip + '0');
-//            //} else {
-//            //    current_pixel = data_string[index];
-//            //}
-//
-//            // UnMask
-//            current_pixel = data_string[index];
-//
-//            //current_pixel = '1';
-//
-//            num_of_bits--;
-//            if (num_of_bits <= 0) {
-//                break;
-//            }
-//            index++;
-//        }
-//
-//        char& next_pixel = code_map[qrcodeversion-col][qrcodeversion - (row + 1)];
-//        if (next_pixel == ' ') {
-//            // Mask
-//            //if ((((qrcodeversion-(row+1)) + (qrcodeversion-col)) % 2) == 0) {
-//            //    int bit_flip = !(data_string[index] - '0');
-//            //    next_pixel = (char)(bit_flip + '0');
-//            //} else {
-//            //    next_pixel = data_string[index];
-//            //}
-//
-//            // UnMask
-//            next_pixel = data_string[index];
-//
-//            //next_pixel = '1';
-//
-//            num_of_bits--;
-//            if (num_of_bits <= 0) {
-//                break;
-//            }
-//            index++;
-//        }
-//
-//        if (row == 23) row++; // NOTE: idk mate, it's late.
-//        col += direction;
-//
-//        id--;
-//    }
