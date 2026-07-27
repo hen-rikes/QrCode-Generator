@@ -148,53 +148,104 @@ void print_qr_code(std::string *code_map) {
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
-void save_qr_code(std::string *code_map, const size_t& qrcodeversion) {
+void save_qr_code(std::string *code_map, const size_t& qrcodeversion, std::string file_name) {
     size_t scale = 10;
-    size_t width  = qrcodeversion * scale + scale*2;
-    size_t height = qrcodeversion * scale + scale*2;
-    size_t channels = 3;
-    size_t total_pixel_data_size = width * height; // + scale*4
+    size_t width  = qrcodeversion * scale + scale * 2;
+    size_t height = qrcodeversion * scale + scale * 2;
+    
+    // OPTIMIZATION: QR codes only need 1 channel (Grayscale). 
+    // This reduces RAM usage from 288,000 bytes to 96,000 bytes.
+    size_t channels = 1; 
+    size_t total_pixel_data_size = width * height * channels;
 
-    std::vector<uint8_t> pixel_data{};
+    std::vector<uint8_t> pixel_data;
     pixel_data.reserve(total_pixel_data_size);
 
     for (size_t y = 0; y < height; y++) { 
-        for (size_t x = 0; x < width + scale; x++) { 
-            uint8_t pixel[3] = {};
+        for (size_t x = 0; x < width; x++) { 
+            size_t qr_col = x / scale;
+            size_t qr_row = y / scale;
 
-            size_t row = x / scale;
-            size_t col = y / scale;
-
-            if ((row < 1) || (row > qrcodeversion) || (col < 1) || (col > qrcodeversion)) {
-                for (size_t i = 0; i < (size_t)channels; i++) {
-                    pixel[i] = 255;
-                    pixel_data.emplace_back(pixel[i]);
-                }
-
+            // Padding area
+            if ((qr_col < 1) || (qr_col > qrcodeversion) || (qr_row < 1) || (qr_row > qrcodeversion)) {
+                pixel_data.emplace_back(255); // White
                 continue;
             }
 
-            size_t new_row = row - 1 >= qrcodeversion ? qrcodeversion - 1 : row - 1;
-            size_t new_col = col - 1 >= qrcodeversion ? qrcodeversion - 1 : col - 1;
-            const char& current_pixel = code_map[new_col][new_row];
+            size_t map_x = qr_col - 1;
+            size_t map_y = qr_row - 1;
+            
+            char current_pixel = ' ';
+            if (map_x < code_map[map_y].length()) {
+                current_pixel = code_map[map_y][map_x];
+            }
 
-            if ((current_pixel == '0') || (current_pixel == ' ')) for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 255;
-            else for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 0;
-
-            for (size_t i = 0; i < (size_t)channels; i++) pixel_data.emplace_back(pixel[i]);
+            // Write 1 single byte per pixel instead of 3
+            if ((current_pixel == '0') || (current_pixel == ' ')) {
+                pixel_data.emplace_back(255); // White
+            } else {
+                pixel_data.emplace_back(0);   // Black
+            }
         }
     }
 
-    const char* file_path = "qrcode.png";
-    int success = stbi_write_png(file_path, width, height, channels, pixel_data.data(), (width + scale) * channels);
+    // Pass 0 for stride to let STB calculate it automatically
+    int success = stbi_write_png(file_name.c_str(), width, height, channels, pixel_data.data(), 0);
 
     if (success) {
-        std::cout << "file saved successfully!\n";
+        printf("[INFO] File \"%s\" saved successfully!\n", file_name.c_str());
     } else {
-        std::cout << "failed to save file!\n";
+        printf("[INFO] Failed to save file \"%s\"!\n", file_name.c_str());
     }
-
 }
+
+//void save_qr_code(std::string *code_map, const size_t& qrcodeversion, std::string file_name) {
+//    size_t scale = 10;
+//    size_t width  = qrcodeversion * scale + scale*2;
+//    size_t height = qrcodeversion * scale + scale*2;
+//    size_t channels = 3;
+//    size_t total_pixel_data_size = width * height;
+//
+//    std::vector<uint8_t> pixel_data{};
+//    pixel_data.reserve(total_pixel_data_size);
+//
+//    for (size_t y = 0; y < height; y++) { 
+//        for (size_t x = 0; x < width + scale; x++) { 
+//            uint8_t pixel[3] = {};
+//
+//            size_t row = x / scale;
+//            size_t col = y / scale;
+//
+//            if ((row < 1) || (row > qrcodeversion) || (col < 1) || (col > qrcodeversion)) {
+//                for (size_t i = 0; i < (size_t)channels; i++) {
+//                    pixel[i] = 255;
+//                    pixel_data.emplace_back(pixel[i]);
+//                }
+//
+//                continue;
+//            }
+//
+//            size_t new_row = row - 1 >= qrcodeversion ? qrcodeversion - 1 : row - 1;
+//            size_t new_col = col - 1 >= qrcodeversion ? qrcodeversion - 1 : col - 1;
+//            const char& current_pixel = code_map[new_col][new_row];
+//
+//            if ((current_pixel == '0') || (current_pixel == ' ')) for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 255;
+//            else for (size_t i = 0; i < (size_t)channels; i++) pixel[i] = 0;
+//
+//            for (size_t i = 0; i < (size_t)channels; i++) pixel_data.emplace_back(pixel[i]);
+//        }
+//    }
+//
+//    const char* file_path = file_name.c_str();
+//    int success = stbi_write_png(file_path, width, height, channels, pixel_data.data(), (width + scale) * channels);
+//
+//    if (success) {
+//        printf("[INFO] File \"%s\" saved successfully!\n", file_path);
+//    } else {
+//        printf("[INFO] Failed to save file \"%s\"!\n", file_path);
+//    }
+//
+//}
 
 #define USAGE() { \
     do { \
@@ -245,14 +296,14 @@ int main(int argc, char **argv) {
 
     std::string input = "";
     std::string file_name = "";
-    bool was_output_defined = false;
-    bool output_image = true;
-    bool output_term  = false;
 
-    size_t index = 1;
-    while (index < (size_t)argc) {
-        std::string flag = argv[index];
-        std::string parameter = argv[index+1];
+    bool output_image = false;
+    bool output_term  = true;
+
+    size_t flags_index = 1;
+    while (flags_index < (size_t)argc) {
+        std::string flag = argv[flags_index];
+        std::string parameter = argv[flags_index+1];
         if (is_flag(parameter)) { USAGE(); exit(1); };
 
         if (flag == "-i") { 
@@ -262,12 +313,18 @@ int main(int argc, char **argv) {
                 exit(1);
             }
 
-            index += 2;
+            flags_index += 2;
         } else if (flag == "-o") { 
             file_name = parameter;
-            treat_special_chars(file_name);
+            if (file_name.find(".png", file_name.size()-4) != std::string::npos) {
+                std::string file_name_without_extension = file_name.substr(0, file_name.size()-4);
+                file_name = file_name_without_extension;
+            }
 
-            index += 2;
+            treat_special_chars(file_name);
+            file_name += ".png";
+
+            flags_index += 2;
         } else if (flag == "-f") { 
             size_t separator_index = parameter.find('+');
             std::string left  = "";
@@ -284,55 +341,52 @@ int main(int argc, char **argv) {
             }
 
             bool is_term = left == "term" || right == "term";
-            bool is_img  = left == "term" || right == "term";
+            bool is_img  = left == "img" || right == "img";
 
 
             if (is_separator) {
-                output_term = true;
+                output_term  = true;
                 output_image = true;
-            } 
-            else {
+            } else {
                 if (is_term) {
-                    output_term = true;
+                    output_term  = true;
                     output_image = false;
-                    break;
+                    //break;
                 } 
-                if (is_img) {
+                else if (is_img) {
                     output_image = true;
-                    output_term = false;
-                    break;
+                    output_term  = false;
+                    //break;
                 }
             }
 
-            index += 2;
+            flags_index += 2;
         } else if (flag == "-e") { 
             std::cout << "[TODO] Add flag: 'e_level'\n"; 
             exit(1);
-            index += 2;
+            flags_index += 2;
         } else if (flag == "-isize") { 
             std::cout << "[TODO] Add flag: 'img size'\n"; 
             exit(1);
-            index += 2;
+            flags_index += 2;
         } else if (flag == "-color") { 
             std::cout << "[TODO] Add flag: 'color'\n"; 
             exit(1);
-            index += 2;
+            flags_index += 2;
         } else if (flag == "-lscolors") { 
             std::cout << "[TODO] Add flag: 'lscolors'\n";
             exit(1);
-            index += 2;
+            flags_index += 2;
         }
     }
 
-    treat_special_chars(input);
-    if (file_name == "") file_name = input;
+    if (file_name == "") {
+        file_name = input;
+        treat_special_chars(file_name);
+        file_name += ".png";
+    }
 
-    printf("input: %s\n", input.c_str());
-    printf("file_name: %s\n", file_name.c_str());
-    printf("output_image: %d | output_term : %d\n", output_image, output_term);
-}
-
-int main1() {
+    std::string mode = "0100"; // Binary
     size_t qrcodeversion = 29;
     std::string code_map[qrcodeversion] = {
         "111111100            01111111",
@@ -366,11 +420,8 @@ int main1() {
         "111111101                    ",
     };
 
-    std::string mode   = "0100"; // Binary
-    std::string input = "subcribe";
 
     std::string data_string{};
-
     data_string.insert(0, mode);
 
     std::bitset<8> ch_count_b = input.size();
@@ -430,16 +481,15 @@ int main1() {
         char& current_pixel = code_map[qrcodeversion-col][qrcodeversion-row];
         if (current_pixel == ' ') {
             // Mask
-            //if ((((qrcodeversion-row) + (qrcodeversion-col)) % 2) == 0) {
-            //    int bit_flip = !(data_string[index] - '0');
-            //    current_pixel = (char)(bit_flip + '0');
-            //} else {
-            //    current_pixel = data_string[index];
-            //}
+            if ((((qrcodeversion-row) + (qrcodeversion-col)) % 2) == 0) {
+                int bit_flip = !(data_string[index] - '0');
+                current_pixel = (char)(bit_flip + '0');
+            } else {
+                current_pixel = data_string[index];
+            }
 
-            // UnMask
+            // NoMask
             //current_pixel = data_string[index];
-            current_pixel = '1';
 
             num_of_bits--;
             if (num_of_bits <= 0) {
@@ -451,16 +501,15 @@ int main1() {
         char& next_pixel = code_map[qrcodeversion-col][qrcodeversion - (row + 1)];
         if (next_pixel == ' ') {
             // Mask
-            //if ((((qrcodeversion-(row+1)) + (qrcodeversion-col)) % 2) == 0) {
-            //    int bit_flip = !(data_string[index] - '0');
-            //    next_pixel = (char)(bit_flip + '0');
-            //} else {
-            //    next_pixel = data_string[index];
-            //}
+            if ((((qrcodeversion-(row+1)) + (qrcodeversion-col)) % 2) == 0) {
+                int bit_flip = !(data_string[index] - '0');
+                next_pixel = (char)(bit_flip + '0');
+            } else {
+                next_pixel = data_string[index];
+            }
 
-            // UnMask
+            // NoMask
             //next_pixel = data_string[index];
-            next_pixel = '1';
 
             num_of_bits--;
             if (num_of_bits <= 0) {
@@ -473,8 +522,8 @@ int main1() {
         col += direction;
     }
 
-    //print_qr_code(code_map);
-    save_qr_code(code_map, qrcodeversion);
+    if (output_term)  print_qr_code(code_map);
+    if (output_image) save_qr_code(code_map, qrcodeversion, file_name);
 
     return 0;
 }
