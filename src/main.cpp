@@ -317,12 +317,12 @@ int main(int argc, char **argv) {
         } else if (flag == "-o") { 
             file_name = parameter;
             if (file_name.find(".png", file_name.size()-4) != std::string::npos) {
-                std::string file_name_without_extension = file_name.substr(0, file_name.size()-4);
-                file_name = file_name_without_extension;
+                treat_special_chars(file_name);
+                file_name[file_name.size()-4] = '.';
+            } else {
+                treat_special_chars(file_name);
+                file_name += ".png";
             }
-
-            treat_special_chars(file_name);
-            file_name += ".png";
 
             flags_index += 2;
         } else if (flag == "-f") { 
